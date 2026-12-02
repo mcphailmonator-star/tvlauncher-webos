@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0">
+  <title>tvlauncher Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="assets/icon130.png" alt="tvlauncher">
+        <div class="brand-text">
+          <div class="brand-title">tvlauncher Manager</div>
+          <div class="brand-sub">Homebrew Channel installer for Mokto/tvlauncher</div>
+        </div>
+      </div>
+      <div id="root-pill" class="pill pill-muted">Checking root...</div>
+    </header>
+
+    <div id="alert-banner" class="banner hidden"></div>
+
+    <main class="main-grid">
+      <section class="panel status-panel">
+        <div class="panel-title">System Status</div>
+        <div class="stat-list">
+          <div class="stat-row">
+            <span class="stat-label">Bundled Version</span>
+            <span id="stat-bundled" class="stat-value">...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Installed on TV</span>
+            <span id="stat-installed" class="stat-value">...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Home Screen</span>
+            <span id="stat-active" class="stat-value">...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Start at Boot</span>
+            <span id="stat-boot" class="stat-value">...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Home Binary</span>
+            <span id="stat-homebin" class="stat-value">...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">TV Firmware</span>
+            <span id="stat-os" class="stat-value stat-value-small">...</span>
+          </div>
+        </div>
+
+        <div class="panel-title log-heading">Activity Log</div>
+        <pre id="log-box" class="log-box">Initializing...</pre>
+      </section>
+
+      <section class="panel actions-panel">
+        <div class="panel-title">Actions</div>
+        <div id="action-list" class="action-list">
+          <button id="btn-primary" class="action-btn action-primary" data-action="install-and-on" tabindex="0">
+            <span class="btn-title" id="btn-primary-title">Install &amp; Activate tvlauncher</span>
+            <span class="btn-desc" id="btn-primary-desc">Copies payload to /media/developer/tvlauncher and starts Home for this boot</span>
+          </button>
+
+          <button id="btn-install-only" class="action-btn" data-action="install" tabindex="0">
+            <span class="btn-title" id="btn-install-title">Install / Update Files Only</span>
+            <span class="btn-desc">Updates binaries and scripts while keeping your Jellyfin, Plex, and profile settings</span>
+          </button>
+
+          <button id="btn-toggle-home" class="action-btn" data-action="on" tabindex="0">
+            <span class="btn-title" id="btn-home-title">Activate as Home (This Boot)</span>
+            <span class="btn-desc" id="btn-home-desc">RAM-only bind mount over LG Home; reboot restores stock Home unless Start at Boot is enabled</span>
+          </button>
+
+          <button id="btn-toggle-boot" class="action-btn" data-action="boot-on" tabindex="0">
+            <span class="btn-title" id="btn-boot-title">Enable Start at Boot</span>
+            <span class="btn-desc" id="btn-boot-desc">Installs webosbrew init.d hook + early start. Test manual activation first!</span>
+          </button>
+
+          <button id="btn-refresh" class="action-btn" data-action="refresh" tabindex="0">
+            <span class="btn-title">Refresh Status</span>
+            <span class="btn-desc">Re-check root service, active mount, and boot hooks</span>
+          </button>
+
+          <button id="btn-uninstall" class="action-btn action-danger" data-action="uninstall-prompt" tabindex="0">
+            <span class="btn-title">Uninstall tvlauncher</span>
+            <span class="btn-desc">Disables boot hook, restores stock LG Home, and removes files from /media/developer/tvlauncher</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>D-pad Up/Down: Navigate</span>
+      <span>OK: Select</span>
+      <span>Back: Exit</span>
+      <span class="footer-right">Safety: 3 crashes/min auto-restores LG Home</span>
+    </footer>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="modal-title" class="modal-title">Confirm Action</div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-actions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="busy-overlay" class="busy-overlay hidden">
+    <div class="busy-card">
+      <div class="spinner"></div>
+      <div id="busy-text" class="busy-text">Working...</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

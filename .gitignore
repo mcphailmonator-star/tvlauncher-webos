@@ -1,0 +1,8 @@
+dist/
+build/
+.work/
+__pycache__/
+*.pyc
+*.ipk
+*.tar.gz
+*.sha256

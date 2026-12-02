@@ -1,0 +1,180 @@
+name: Build & Publish Homebrew Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Upstream Mokto/tvlauncher tag (blank = latest release)"
+        required: false
+        default: ""
+      release_suffix:
+        description: "Release tag suffix (e.g. webos.1)"
+        required: false
+        default: "webos.1"
+      force_publish:
+        description: "Republish even if release tag already exists"
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # Check daily for new Mokto/tvlauncher releases.
+    - cron: "15 6 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve latest upstream Mokto/tvlauncher release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.upstream_tag }}
+          SUFFIX: ${{ github.event.inputs.release_suffix || 'webos.1' }}
+          FORCE: ${{ github.event.inputs.force_publish || 'false' }}
+        run: |
+          python3 - << 'PYEOF'
+          import json, os, re, urllib.request
+
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "tvlauncher-webos-ci",
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+          }
+          req = urllib.request.Request("https://api.github.com/repos/Mokto/tvlauncher/releases?per_page=20", headers=headers)
+          releases = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+
+          want_tag = os.environ.get("INPUT_TAG", "").strip()
+          chosen = None
+          for rel in releases:
+              if want_tag and rel["tag_name"] != want_tag:
+                  continue
+              for a in rel.get("assets") or []:
+                  m = re.fullmatch(r"tvlauncher-([0-9.]+)-webos-arm\.tar\.gz", a["name"])
+                  if m:
+                      chosen = (rel["tag_name"], m.group(1))
+                      break
+              if chosen:
+                  break
+          if not chosen:
+              raise SystemExit(f"No matching arm tarball release found in Mokto/tvlauncher (tag={want_tag!r})")
+
+          up_tag, ver = chosen
+          rel_tag = f"v{ver}-{os.environ['SUFFIX']}"
+
+          # Check if release already exists.
+          exists = False
+          try:
+              r2 = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/releases/tags/{rel_tag}",
+                  headers=headers,
+              )
+              urllib.request.urlopen(r2, timeout=15)
+              exists = True
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+
+          should_publish = (not exists) or (os.environ.get("FORCE", "false").lower() == "true")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"upstream_tag={up_tag}\n")
+              out.write(f"version={ver}\n")
+              out.write(f"release_tag={rel_tag}\n")
+              out.write(f"should_publish={'true' if should_publish else 'false'}\n")
+          print(f"upstream={up_tag} version={ver} release_tag={rel_tag} exists={exists} publish={should_publish}")
+          PYEOF
+
+      - name: Run manage.sh unit tests
+        if: steps.upstream.outputs.should_publish == 'true'
+        run: sh scripts/test_manage.sh
+
+      - name: Build IPK and Homebrew Channel feed
+        if: steps.upstream.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/build_ipk.py \
+            --upstream-tag "${{ steps.upstream.outputs.upstream_tag }}" \
+            --repo "${{ github.repository }}" \
+            --release-tag "${{ steps.upstream.outputs.release_tag }}" \
+            --out-dir dist
+
+      - name: Update hb-repo branch
+        if: steps.upstream.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.release_tag }}
+          VER: ${{ steps.upstream.outputs.version }}
+        run: |
+          HB_TMP="$(mktemp -d)"
+          git -C "$HB_TMP" init
+          git -C "$HB_TMP" config user.name "github-actions[bot]"
+          git -C "$HB_TMP" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$HB_TMP" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git -C "$HB_TMP" fetch --depth=1 origin hb-repo 2>/dev/null; then
+            git -C "$HB_TMP" checkout -B hb-repo FETCH_HEAD
+          else
+            git -C "$HB_TMP" checkout --orphan hb-repo
+          fi
+          cp -f dist/tvlauncher.repo.json dist/tvlauncher.manifest.json dist/icon160.png "$HB_TMP"/
+          cat << EOF > "$HB_TMP/README.md"
+          # tvlauncher Homebrew Channel Repository
+
+          Auto-updated for \`${TAG}\` (upstream \`Mokto/tvlauncher\` \`v${VER}\`).
+
+          - **Homebrew Channel / Glasshouse Repository URL:**
+            \`https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/hb-repo/tvlauncher.repo.json\`
+          EOF
+          git -C "$HB_TMP" add tvlauncher.repo.json tvlauncher.manifest.json icon160.png README.md
+          if ! git -C "$HB_TMP" diff --cached --quiet; then
+            git -C "$HB_TMP" commit -m "chore(hb-repo): publish ${TAG} Homebrew manifests"
+            git -C "$HB_TMP" push origin HEAD:refs/heads/hb-repo
+          fi
+          rm -rf "$HB_TMP"
+
+      - name: Publish GitHub Release
+        if: steps.upstream.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.release_tag }}
+          VER: ${{ steps.upstream.outputs.version }}
+          UPSTREAM_TAG: ${{ steps.upstream.outputs.upstream_tag }}
+        run: |
+          RAW_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/hb-repo/tvlauncher.repo.json"
+          cat << EOF > /tmp/release-notes.md
+          Homebrew Channel wrapper package for [Mokto/tvlauncher](https://github.com/Mokto/tvlauncher) \`${UPSTREAM_TAG}\` (app ID \`com.mcphailmonator.tvlauncher\`).
+
+          ### Install via Homebrew Channel / Glasshouse (Recommended)
+
+          1. On your rooted LG webOS TV, open **Homebrew Channel** and go to **Settings → Repositories → Add Repository**.
+          2. Add this repository URL:
+             \`\`\`
+             ${RAW_URL}
+             \`\`\`
+          3. Return to the Homebrew Channel catalog, install **tvlauncher Manager**, then open it from your TV launcher.
+          4. Select **Install & Activate tvlauncher v${VER}** to deploy the files to \`/media/developer/tvlauncher\` and switch Home for this boot.
+          5. Once you confirm navigation works on your TV, you can optionally toggle **Enable Start at Boot** inside the manager (or inside tvlauncher Settings).
+
+          ### Updating & Rollback
+
+          - **Updating:** Install the updated package in Homebrew Channel, open **tvlauncher Manager**, and select **Update & Restart tvlauncher**. All profiles, Jellyfin/Plex logins, and caches in \`/media/developer/tvlauncher\` are preserved.
+          - **Rollback:** Use **Revert to Stock LG Home** inside **tvlauncher Manager**, reboot (when Start at Boot is off), or over SSH run \`sh /media/developer/tvlauncher/takeover.sh off\`.
+
+          ### Requirements & Upstream Sources
+
+          - **Requires a rooted LG webOS TV** with Homebrew Channel (v0.8.0+ recommended for webOS 11+ / webOS 25–26).
+          - Upstream binary, FFmpeg/libass/eARC sources, and hardware compatibility notes: [Mokto/tvlauncher ${UPSTREAM_TAG}](https://github.com/Mokto/tvlauncher/releases/tag/${UPSTREAM_TAG}).
+          EOF
+          gh release delete "$TAG" --repo "${GITHUB_REPOSITORY}" --yes 2>/dev/null || true
+          gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" \
+            --title "tvlauncher Manager ${TAG} (upstream ${UPSTREAM_TAG})" \
+            --notes-file /tmp/release-notes.md \
+            dist/*.ipk dist/*.ipk.sha256 dist/tvlauncher.manifest.json dist/tvlauncher.repo.json

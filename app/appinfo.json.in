@@ -1,0 +1,16 @@
+{
+  "id": "@APP_ID@",
+  "version": "@APP_VERSION@",
+  "vendor": "mcphailmonator-star",
+  "type": "web",
+  "main": "index.html",
+  "title": "tvlauncher Manager",
+  "appDescription": "Homebrew Channel installer and manager for Mokto/tvlauncher (native Rust Home screen for rooted LG webOS TVs).",
+  "icon": "assets/icon80.png",
+  "largeIcon": "assets/icon130.png",
+  "iconColor": "#0f172a",
+  "bgColor": "#0b1120",
+  "disableBackHistoryAPI": true,
+  "noSplashOnLaunch": true,
+  "uiRevision": 2
+}
