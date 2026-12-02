@@ -1,0 +1,33 @@
+{
+  "paging": {
+    "page": 1,
+    "count": 1,
+    "maxPage": 1,
+    "itemsTotal": 1
+  },
+  "packages": [
+    {
+      "id": "com.mcphailmonator.tvlauncher",
+      "title": "tvlauncher Manager",
+      "shortDescription": "Install & manage Mokto/tvlauncher v0.6.0 (Root required)",
+      "iconUri": "https://raw.githubusercontent.com/mcphailmonator-star/tvlauncher-webos/hb-repo/icon160.png",
+      "manifestUrl": "https://raw.githubusercontent.com/mcphailmonator-star/tvlauncher-webos/hb-repo/tvlauncher.manifest.json",
+      "manifest": {
+        "id": "com.mcphailmonator.tvlauncher",
+        "version": "0.6.0",
+        "type": "web",
+        "title": "tvlauncher Manager",
+        "appDescription": "Homebrew Channel installer and manager for Mokto/tvlauncher v0.6.0 (native Rust + SDL2/GLES2 Android TV-style Home screen and Jellyfin/Plex/Live TV media player for rooted LG webOS TVs). Requires root and Homebrew Channel.",
+        "iconUri": "https://raw.githubusercontent.com/mcphailmonator-star/tvlauncher-webos/hb-repo/icon160.png",
+        "sourceUrl": "https://github.com/mcphailmonator-star/tvlauncher-webos",
+        "rootRequired": true,
+        "ipkUrl": "https://github.com/mcphailmonator-star/tvlauncher-webos/releases/download/v0.6.0-webos.1/com.mcphailmonator.tvlauncher_0.6.0_all.ipk",
+        "ipkHash": {
+          "sha256": "5bceba5ffb61767f238ba4ba9a7a6882e5253b909b71e996b8fe9dd45da307e4"
+        },
+        "ipkSize": 5161786,
+        "installedSize": 8955232
+      }
+    }
+  ]
+}
